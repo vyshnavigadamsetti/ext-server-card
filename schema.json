@@ -1,6 +1,29 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "Annotations": {
+      "description": "Optional annotations for the client. The client can use annotations to\ninform how objects are used or displayed.",
+      "properties": {
+        "audience": {
+          "description": "Describes who the intended audience of this object or data is. It can\ninclude multiple entries to indicate content useful for multiple\naudiences (e.g., `[\"user\", \"assistant\"]`).",
+          "items": {
+            "$ref": "#/$defs/Role"
+          },
+          "type": "array"
+        },
+        "lastModified": {
+          "description": "The moment the resource was last modified, as an ISO 8601 formatted string\n(e.g., \"2025-01-12T15:00:58Z\").",
+          "type": "string"
+        },
+        "priority": {
+          "description": "Describes how important this data is for operating the server. A value of\n1 means \"most important,\" and indicates that the data is effectively\nrequired, while 0 means \"least important,\" and indicates that the data is\nentirely optional.",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Icon": {
       "description": "An optionally-sized icon that can be displayed in a user interface.",
       "properties": {
@@ -158,6 +181,66 @@
       "description": "Represents the contents of a `_meta` field, which clients and servers use to attach additional metadata to their interactions.\n\nCertain key names are reserved by MCP for protocol-level metadata; implementations MUST NOT make assumptions about values at these keys. Additionally, specific schema definitions may reserve particular names for purpose-specific metadata, as declared in those definitions.\n\nValid keys have two segments:\n\n**Prefix:**\n- Optional — if specified, MUST be a series of _labels_ separated by dots (`.`), followed by a slash (`/`).\n- Labels MUST start with a letter and end with a letter or digit. Interior characters may be letters, digits, or hyphens (`-`).\n- Any prefix consisting of zero or more labels, followed by `modelcontextprotocol` or `mcp`, followed by any label, is **reserved** for MCP use. For example: `modelcontextprotocol.io/`, `mcp.dev/`, `api.modelcontextprotocol.org/`, and `tools.mcp.com/` are all reserved.\n\n**Name:**\n- Unless empty, MUST start and end with an alphanumeric character (`[a-z0-9A-Z]`).\n- Interior characters may be alphanumeric, hyphens (`-`), underscores (`_`), or dots (`.`).",
       "type": "object"
     },
+    "Prompt": {
+      "description": "A prompt or prompt template that the server offers. Shape matches the\n`Prompt` object returned by the runtime `prompts/list` operation.",
+      "properties": {
+        "_meta": {
+          "$ref": "#/$defs/MetaObject",
+          "description": "Follows the protocol's standard `_meta` definition."
+        },
+        "arguments": {
+          "description": "A list of arguments to use for templating the prompt.",
+          "items": {
+            "$ref": "#/$defs/PromptArgument"
+          },
+          "type": "array"
+        },
+        "description": {
+          "description": "An optional description of what this prompt provides.",
+          "type": "string"
+        },
+        "icons": {
+          "description": "An optional set of sized icons that visually represent this prompt.",
+          "items": {
+            "$ref": "#/$defs/Icon"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "Intended for programmatic or logical use, but used as a display name in\npast specs or fallback (if title isn't present).",
+          "type": "string"
+        },
+        "title": {
+          "description": "Intended for UI and end-user contexts, optimized to be human-readable and\neasily understood, even by those unfamiliar with domain-specific\nterminology. If not provided, the name should be used for display.",
+          "type": "string"
+        }
+      },
+      "required": ["name"],
+      "type": "object"
+    },
+    "PromptArgument": {
+      "description": "Describes an argument that a prompt can accept.",
+      "properties": {
+        "description": {
+          "description": "A human-readable description of the argument.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Intended for programmatic or logical use, but used as a display name in\npast specs or fallback (if title isn't present).",
+          "type": "string"
+        },
+        "required": {
+          "description": "Whether this argument must be provided.",
+          "type": "boolean"
+        },
+        "title": {
+          "description": "Intended for UI and end-user contexts, optimized to be human-readable and\neasily understood. If not provided, the name should be used for display.",
+          "type": "string"
+        }
+      },
+      "required": ["name"],
+      "type": "object"
+    },
     "Remote": {
       "description": "Metadata for connecting to a remote (HTTP-based) MCP server endpoint.",
       "properties": {
@@ -227,8 +310,60 @@
       "required": ["source", "url"],
       "type": "object"
     },
+    "Resource": {
+      "description": "A known resource that the server is capable of reading. Shape matches the\n`Resource` object returned by the runtime `resources/list` operation.",
+      "properties": {
+        "_meta": {
+          "$ref": "#/$defs/MetaObject",
+          "description": "Follows the protocol's standard `_meta` definition."
+        },
+        "annotations": {
+          "$ref": "#/$defs/Annotations",
+          "description": "Optional annotations for the client."
+        },
+        "description": {
+          "description": "A description of what this resource represents. This can be used by\nclients to improve the LLM's understanding of available resources. It can\nbe thought of like a \"hint\" to the model.",
+          "type": "string"
+        },
+        "icons": {
+          "description": "An optional set of sized icons that visually represent this resource.",
+          "items": {
+            "$ref": "#/$defs/Icon"
+          },
+          "type": "array"
+        },
+        "mimeType": {
+          "description": "The MIME type of this resource, if known.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Intended for programmatic or logical use, but used as a display name in\npast specs or fallback (if title isn't present).",
+          "type": "string"
+        },
+        "size": {
+          "description": "The size of the raw resource content, in bytes (i.e., before base64\nencoding or any tokenization), if known. This can be used by hosts to\ndisplay file sizes and estimate context window usage.",
+          "type": "integer"
+        },
+        "title": {
+          "description": "Intended for UI and end-user contexts, optimized to be human-readable and\neasily understood, even by those unfamiliar with domain-specific\nterminology. If not provided, the name should be used for display.",
+          "type": "string"
+        },
+        "uri": {
+          "description": "The URI of this resource.",
+          "format": "uri",
+          "type": "string"
+        }
+      },
+      "required": ["name", "uri"],
+      "type": "object"
+    },
+    "Role": {
+      "description": "The sender or recipient of messages and data in a conversation.",
+      "enum": ["assistant", "user"],
+      "type": "string"
+    },
     "ServerCard": {
-      "description": "A static metadata document describing a remote MCP server, suitable for\npre-connection discovery. A Server Card may be hosted at any unreserved URI;\nMCP reserves `GET <streamable-http-url>/server-card` as the recommended\nlocation. Clients learn a card's URL from an [AI Catalog](https://github.com/Agent-Card/ai-catalog)\nrather than guessing it.\n\nServer Cards describe only what is needed to discover and connect to a remote server:\nidentity, transport, and protocol versions.\n\nThey do not enumerate primitives (tools, resources, prompts) — those remain\nsubject to runtime listing via the protocol's standard list operations.\n\nThe fields a Server Card does declare (identity, transport, protocol\nversions) are advisory, not authoritative: they should be consistent with\nthe server's `server/discover` response, and clients must not treat them as\nauthoritative for security decisions. See \"Consistency with Runtime\nBehavior\" in docs/discovery.md for the normative requirement.",
+      "description": "A static metadata document describing a remote MCP server, suitable for\npre-connection discovery. A Server Card may be hosted at any unreserved URI;\nMCP reserves `GET <streamable-http-url>/server-card` as the recommended\nlocation. Clients learn a card's URL from an [AI Catalog](https://github.com/Agent-Card/ai-catalog)\nrather than guessing it.\n\nServer Cards describe what is needed to discover and connect to a remote\nserver (identity, transport, and protocol versions), and MAY optionally\ndeclare a server's `tools`, `resources`, and `prompts`.\n\nAny declared primitives are OPTIONAL and are NOT guaranteed to be\nexhaustive. They MUST NOT be treated as a contract that clients are built\nfrom. The runtime list operations (`tools/list`, `resources/list`,\n`prompts/list`) and `server/discover` remain the source of truth, and where\na static declaration disagrees with runtime values clients MUST prefer the\nruntime values.\n\nThe fields a Server Card declares (identity, transport, protocol versions,\nand any primitives) are advisory rather than authoritative. They should be\nconsistent with the server's `server/discover` response, and clients MUST\nNOT treat them as authoritative for security decisions. See \"Consistency\nwith Runtime Behavior\" in docs/discovery.md for the normative requirement.",
       "properties": {
         "$schema": {
           "description": "The Server Card JSON Schema URI that this document conforms to. Required.\n\nMust be the `/v1/` Server Card schema URL under\n`static.modelcontextprotocol.io/schemas/` (i.e.,\n`https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json`).\nSchema URLs are versioned by the `vN` segment rather than by date; a\nbreaking revision of the Server Card shape publishes a new `vN` family.",
@@ -260,6 +395,13 @@
           "pattern": "^[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+$",
           "type": "string"
         },
+        "prompts": {
+          "description": "Optional advisory list of prompts this server provides. OPTIONAL and NOT\nguaranteed to be exhaustive. Absence means \"not declared statically,\" not\n\"the server has none.\" Clients MUST NOT treat this as a contract or use it\nfor access-control or safety decisions; the runtime `prompts/list`\noperation is the source of truth.",
+          "items": {
+            "$ref": "#/$defs/Prompt"
+          },
+          "type": "array"
+        },
         "remotes": {
           "description": "Metadata helpful for making HTTP-based connections to this MCP server.",
           "items": {
@@ -271,11 +413,25 @@
           "$ref": "#/$defs/Repository",
           "description": "Optional repository metadata for the MCP server source code.\nRecommended for transparency and security inspection."
         },
+        "resources": {
+          "description": "Optional advisory list of resources this server provides. OPTIONAL and NOT\nguaranteed to be exhaustive. Absence means \"not declared statically,\" not\n\"the server has none.\" Clients MUST NOT treat this as a contract or use it\nfor access-control or safety decisions; the runtime `resources/list`\noperation is the source of truth.",
+          "items": {
+            "$ref": "#/$defs/Resource"
+          },
+          "type": "array"
+        },
         "title": {
           "description": "Optional human-readable title or display name for the MCP server.\nMCP subregistries or clients MAY choose to use this for display purposes.",
           "maxLength": 100,
           "minLength": 1,
           "type": "string"
+        },
+        "tools": {
+          "description": "Optional advisory list of tools this server provides. OPTIONAL and NOT\nguaranteed to be exhaustive. Absence means \"not declared statically,\" not\n\"the server has none.\" Clients MUST NOT treat this as a contract or use it\nfor access-control or safety decisions; the runtime `tools/list` operation\nis the source of truth.",
+          "items": {
+            "$ref": "#/$defs/Tool"
+          },
+          "type": "array"
         },
         "version": {
           "description": "Version string for this server. SHOULD follow semantic versioning\n(e.g., '1.0.2', '2.1.0-alpha'). Equivalent of `Implementation.version`\nin the MCP specification. Non-semantic versions are allowed but may not\nsort predictably. Version ranges are rejected (e.g., '^1.2.3', '~1.2.3',\n'>=1.2.3', '1.x', '1.*').",
@@ -289,6 +445,137 @@
         }
       },
       "required": ["$schema", "description", "name", "version"],
+      "type": "object"
+    },
+    "Tool": {
+      "description": "Definition for a tool the client can call. Shape matches the `Tool` object\nreturned by the runtime `tools/list` operation.",
+      "properties": {
+        "_meta": {
+          "$ref": "#/$defs/MetaObject",
+          "description": "Follows the protocol's standard `_meta` definition."
+        },
+        "annotations": {
+          "$ref": "#/$defs/ToolAnnotations",
+          "description": "Optional additional tool information. Display name precedence order is:\ntitle, annotations.title, then name."
+        },
+        "description": {
+          "description": "A human-readable description of the tool. This can be used by clients to\nimprove the LLM's understanding of available tools. It can be thought of\nlike a \"hint\" to the model.",
+          "type": "string"
+        },
+        "execution": {
+          "$ref": "#/$defs/ToolExecution",
+          "description": "Execution-related properties for this tool."
+        },
+        "icons": {
+          "description": "An optional set of sized icons that visually represent this tool.",
+          "items": {
+            "$ref": "#/$defs/Icon"
+          },
+          "type": "array"
+        },
+        "inputSchema": {
+          "description": "A JSON Schema object defining the expected parameters for the tool.",
+          "properties": {
+            "$schema": {
+              "type": "string"
+            },
+            "properties": {
+              "additionalProperties": {
+                "additionalProperties": true,
+                "properties": {},
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "required": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "object",
+              "type": "string"
+            }
+          },
+          "required": ["type"],
+          "type": "object"
+        },
+        "name": {
+          "description": "Intended for programmatic or logical use, but used as a display name in\npast specs or fallback (if title isn't present).",
+          "type": "string"
+        },
+        "outputSchema": {
+          "description": "An optional JSON Schema object defining the structure of the tool's output\nreturned in the structuredContent field of a CallToolResult.",
+          "properties": {
+            "$schema": {
+              "type": "string"
+            },
+            "properties": {
+              "additionalProperties": {
+                "additionalProperties": true,
+                "properties": {},
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "required": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": {
+              "const": "object",
+              "type": "string"
+            }
+          },
+          "required": ["type"],
+          "type": "object"
+        },
+        "title": {
+          "description": "Intended for UI and end-user contexts, optimized to be human-readable and\neasily understood, even by those unfamiliar with domain-specific\nterminology.\n\nIf not provided, the name should be used for display, except that\n`annotations.title` should be given precedence over `name` if present.",
+          "type": "string"
+        }
+      },
+      "required": ["inputSchema", "name"],
+      "type": "object"
+    },
+    "ToolAnnotations": {
+      "description": "Additional properties describing a Tool to clients. All properties are\nhints and are not guaranteed to faithfully describe tool behavior. Clients\nshould never make tool use decisions based on annotations received from\nuntrusted servers.",
+      "properties": {
+        "destructiveHint": {
+          "description": "If true, the tool may perform destructive updates to its environment. If\nfalse, the tool performs only additive updates. Meaningful only when\n`readOnlyHint == false`. Default: true.",
+          "type": "boolean"
+        },
+        "idempotentHint": {
+          "description": "If true, calling the tool repeatedly with the same arguments will have no\nadditional effect on its environment. Meaningful only when\n`readOnlyHint == false`. Default: false.",
+          "type": "boolean"
+        },
+        "openWorldHint": {
+          "description": "If true, this tool may interact with an \"open world\" of external entities.\nIf false, the tool's domain of interaction is closed. Default: true.",
+          "type": "boolean"
+        },
+        "readOnlyHint": {
+          "description": "If true, the tool does not modify its environment. Default: false.",
+          "type": "boolean"
+        },
+        "title": {
+          "description": "A human-readable title for the tool.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ToolExecution": {
+      "description": "Execution-related properties for a tool.",
+      "properties": {
+        "taskSupport": {
+          "description": "Indicates whether this tool supports task-augmented execution, allowing\nclients to handle long-running operations by polling the task system.\n\n`\"forbidden\"`: does not support task-augmented execution (default when\nabsent). `\"optional\"`: may support it. `\"required\"`: requires it.",
+          "enum": ["forbidden", "optional", "required"],
+          "type": "string"
+        }
+      },
       "type": "object"
     }
   }

@@ -12,17 +12,22 @@
  * location. Clients learn a card's URL from an [AI Catalog](https://github.com/Agent-Card/ai-catalog)
  * rather than guessing it.
  *
- * Server Cards describe only what is needed to discover and connect to a remote server:
- * identity, transport, and protocol versions.
+ * Server Cards describe what is needed to discover and connect to a remote
+ * server (identity, transport, and protocol versions), and MAY optionally
+ * declare a server's `tools`, `resources`, and `prompts`.
  *
- * They do not enumerate primitives (tools, resources, prompts) — those remain
- * subject to runtime listing via the protocol's standard list operations.
+ * Any declared primitives are OPTIONAL and are NOT guaranteed to be
+ * exhaustive. They MUST NOT be treated as a contract that clients are built
+ * from. The runtime list operations (`tools/list`, `resources/list`,
+ * `prompts/list`) and `server/discover` remain the source of truth, and where
+ * a static declaration disagrees with runtime values clients MUST prefer the
+ * runtime values.
  *
- * The fields a Server Card does declare (identity, transport, protocol
- * versions) are advisory, not authoritative: they should be consistent with
- * the server's `server/discover` response, and clients must not treat them as
- * authoritative for security decisions. See "Consistency with Runtime
- * Behavior" in docs/discovery.md for the normative requirement.
+ * The fields a Server Card declares (identity, transport, protocol versions,
+ * and any primitives) are advisory rather than authoritative. They should be
+ * consistent with the server's `server/discover` response, and clients MUST
+ * NOT treat them as authoritative for security decisions. See "Consistency
+ * with Runtime Behavior" in docs/discovery.md for the normative requirement.
  *
  * @category Server Cards
  */
@@ -110,6 +115,33 @@ export interface ServerCard {
    * Metadata helpful for making HTTP-based connections to this MCP server.
    */
   remotes?: Remote[];
+
+  /**
+   * Optional advisory list of tools this server provides. OPTIONAL and NOT
+   * guaranteed to be exhaustive. Absence means "not declared statically," not
+   * "the server has none." Clients MUST NOT treat this as a contract or use it
+   * for access-control or safety decisions; the runtime `tools/list` operation
+   * is the source of truth.
+   */
+  tools?: Tool[];
+
+  /**
+   * Optional advisory list of resources this server provides. OPTIONAL and NOT
+   * guaranteed to be exhaustive. Absence means "not declared statically," not
+   * "the server has none." Clients MUST NOT treat this as a contract or use it
+   * for access-control or safety decisions; the runtime `resources/list`
+   * operation is the source of truth.
+   */
+  resources?: Resource[];
+
+  /**
+   * Optional advisory list of prompts this server provides. OPTIONAL and NOT
+   * guaranteed to be exhaustive. Absence means "not declared statically," not
+   * "the server has none." Clients MUST NOT treat this as a contract or use it
+   * for access-control or safety decisions; the runtime `prompts/list`
+   * operation is the source of truth.
+   */
+  prompts?: Prompt[];
 
   /**
    * Extension metadata using reverse-DNS namespacing for vendor-specific data.
@@ -383,3 +415,310 @@ export interface Icon {
    */
   theme?: "light" | "dark";
 }
+
+/**
+ * Definition for a tool the client can call. Shape matches the `Tool` object
+ * returned by the runtime `tools/list` operation.
+ *
+ * @category Server Cards
+ */
+export interface Tool {
+  /**
+   * Intended for programmatic or logical use, but used as a display name in
+   * past specs or fallback (if title isn't present).
+   */
+  name: string;
+
+  /**
+   * Intended for UI and end-user contexts, optimized to be human-readable and
+   * easily understood, even by those unfamiliar with domain-specific
+   * terminology.
+   *
+   * If not provided, the name should be used for display, except that
+   * `annotations.title` should be given precedence over `name` if present.
+   */
+  title?: string;
+
+  /**
+   * An optional set of sized icons that visually represent this tool.
+   */
+  icons?: Icon[];
+
+  /**
+   * A human-readable description of the tool. This can be used by clients to
+   * improve the LLM's understanding of available tools. It can be thought of
+   * like a "hint" to the model.
+   */
+  description?: string;
+
+  /**
+   * A JSON Schema object defining the expected parameters for the tool.
+   */
+  inputSchema: {
+    $schema?: string;
+    type: "object";
+    properties?: { [key: string]: object };
+    required?: string[];
+  };
+
+  /**
+   * Execution-related properties for this tool.
+   */
+  execution?: ToolExecution;
+
+  /**
+   * An optional JSON Schema object defining the structure of the tool's output
+   * returned in the structuredContent field of a CallToolResult.
+   */
+  outputSchema?: {
+    $schema?: string;
+    type: "object";
+    properties?: { [key: string]: object };
+    required?: string[];
+  };
+
+  /**
+   * Optional additional tool information. Display name precedence order is:
+   * title, annotations.title, then name.
+   */
+  annotations?: ToolAnnotations;
+
+  /**
+   * Follows the protocol's standard `_meta` definition.
+   *
+   * @see {@link MetaObject}
+   */
+  _meta?: MetaObject;
+}
+
+/**
+ * Execution-related properties for a tool.
+ *
+ * @category Server Cards
+ */
+export interface ToolExecution {
+  /**
+   * Indicates whether this tool supports task-augmented execution, allowing
+   * clients to handle long-running operations by polling the task system.
+   *
+   * `"forbidden"`: does not support task-augmented execution (default when
+   * absent). `"optional"`: may support it. `"required"`: requires it.
+   */
+  taskSupport?: "forbidden" | "optional" | "required";
+}
+
+/**
+ * Additional properties describing a Tool to clients. All properties are
+ * hints and are not guaranteed to faithfully describe tool behavior. Clients
+ * should never make tool use decisions based on annotations received from
+ * untrusted servers.
+ *
+ * @category Server Cards
+ */
+export interface ToolAnnotations {
+  /**
+   * A human-readable title for the tool.
+   */
+  title?: string;
+
+  /**
+   * If true, the tool does not modify its environment. Default: false.
+   */
+  readOnlyHint?: boolean;
+
+  /**
+   * If true, the tool may perform destructive updates to its environment. If
+   * false, the tool performs only additive updates. Meaningful only when
+   * `readOnlyHint == false`. Default: true.
+   */
+  destructiveHint?: boolean;
+
+  /**
+   * If true, calling the tool repeatedly with the same arguments will have no
+   * additional effect on its environment. Meaningful only when
+   * `readOnlyHint == false`. Default: false.
+   */
+  idempotentHint?: boolean;
+
+  /**
+   * If true, this tool may interact with an "open world" of external entities.
+   * If false, the tool's domain of interaction is closed. Default: true.
+   */
+  openWorldHint?: boolean;
+}
+
+/**
+ * A known resource that the server is capable of reading. Shape matches the
+ * `Resource` object returned by the runtime `resources/list` operation.
+ *
+ * @category Server Cards
+ */
+export interface Resource {
+  /**
+   * Intended for programmatic or logical use, but used as a display name in
+   * past specs or fallback (if title isn't present).
+   */
+  name: string;
+
+  /**
+   * Intended for UI and end-user contexts, optimized to be human-readable and
+   * easily understood, even by those unfamiliar with domain-specific
+   * terminology. If not provided, the name should be used for display.
+   */
+  title?: string;
+
+  /**
+   * An optional set of sized icons that visually represent this resource.
+   */
+  icons?: Icon[];
+
+  /**
+   * The URI of this resource.
+   *
+   * @format uri
+   */
+  uri: string;
+
+  /**
+   * A description of what this resource represents. This can be used by
+   * clients to improve the LLM's understanding of available resources. It can
+   * be thought of like a "hint" to the model.
+   */
+  description?: string;
+
+  /**
+   * The MIME type of this resource, if known.
+   */
+  mimeType?: string;
+
+  /**
+   * Optional annotations for the client.
+   */
+  annotations?: Annotations;
+
+  /**
+   * The size of the raw resource content, in bytes (i.e., before base64
+   * encoding or any tokenization), if known. This can be used by hosts to
+   * display file sizes and estimate context window usage.
+   */
+  size?: number;
+
+  /**
+   * Follows the protocol's standard `_meta` definition.
+   *
+   * @see {@link MetaObject}
+   */
+  _meta?: MetaObject;
+}
+
+/**
+ * A prompt or prompt template that the server offers. Shape matches the
+ * `Prompt` object returned by the runtime `prompts/list` operation.
+ *
+ * @category Server Cards
+ */
+export interface Prompt {
+  /**
+   * Intended for programmatic or logical use, but used as a display name in
+   * past specs or fallback (if title isn't present).
+   */
+  name: string;
+
+  /**
+   * Intended for UI and end-user contexts, optimized to be human-readable and
+   * easily understood, even by those unfamiliar with domain-specific
+   * terminology. If not provided, the name should be used for display.
+   */
+  title?: string;
+
+  /**
+   * An optional set of sized icons that visually represent this prompt.
+   */
+  icons?: Icon[];
+
+  /**
+   * An optional description of what this prompt provides.
+   */
+  description?: string;
+
+  /**
+   * A list of arguments to use for templating the prompt.
+   */
+  arguments?: PromptArgument[];
+
+  /**
+   * Follows the protocol's standard `_meta` definition.
+   *
+   * @see {@link MetaObject}
+   */
+  _meta?: MetaObject;
+}
+
+/**
+ * Describes an argument that a prompt can accept.
+ *
+ * @category Server Cards
+ */
+export interface PromptArgument {
+  /**
+   * Intended for programmatic or logical use, but used as a display name in
+   * past specs or fallback (if title isn't present).
+   */
+  name: string;
+
+  /**
+   * Intended for UI and end-user contexts, optimized to be human-readable and
+   * easily understood. If not provided, the name should be used for display.
+   */
+  title?: string;
+
+  /**
+   * A human-readable description of the argument.
+   */
+  description?: string;
+
+  /**
+   * Whether this argument must be provided.
+   */
+  required?: boolean;
+}
+
+/**
+ * Optional annotations for the client. The client can use annotations to
+ * inform how objects are used or displayed.
+ *
+ * @category Server Cards
+ */
+export interface Annotations {
+  /**
+   * Describes who the intended audience of this object or data is. It can
+   * include multiple entries to indicate content useful for multiple
+   * audiences (e.g., `["user", "assistant"]`).
+   */
+  audience?: Role[];
+
+  /**
+   * Describes how important this data is for operating the server. A value of
+   * 1 means "most important," and indicates that the data is effectively
+   * required, while 0 means "least important," and indicates that the data is
+   * entirely optional.
+   *
+   * @TJS-type number
+   * @minimum 0
+   * @maximum 1
+   */
+  priority?: number;
+
+  /**
+   * The moment the resource was last modified, as an ISO 8601 formatted string
+   * (e.g., "2025-01-12T15:00:58Z").
+   */
+  lastModified?: string;
+}
+
+/**
+ * The sender or recipient of messages and data in a conversation.
+ *
+ * @category Common Types
+ */
+export type Role = "user" | "assistant";

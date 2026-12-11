@@ -1,0 +1,58 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+  "name": "example-org/with-primitives",
+  "version": "1.0.0",
+  "description": "Server Card that statically declares advisory tools, resources, and prompts.",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.example.com/mcp",
+      "supportedProtocolVersions": ["2025-11-25"]
+    }
+  ],
+  "tools": [
+    {
+      "name": "search_docs",
+      "title": "Search documentation",
+      "description": "Full-text search over the product documentation.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string" }
+        },
+        "required": ["query"]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      }
+    }
+  ],
+  "resources": [
+    {
+      "name": "changelog",
+      "title": "Changelog",
+      "uri": "https://example.com/changelog.md",
+      "description": "Release notes for the service.",
+      "mimeType": "text/markdown",
+      "annotations": {
+        "audience": ["user"],
+        "priority": 0.5
+      }
+    }
+  ],
+  "prompts": [
+    {
+      "name": "summarize",
+      "title": "Summarize document",
+      "description": "Produce a short summary of a given document.",
+      "arguments": [
+        {
+          "name": "document",
+          "description": "The document text to summarize.",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

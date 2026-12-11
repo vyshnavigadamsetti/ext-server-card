@@ -14,11 +14,12 @@ A **Server Card** is a JSON document — hosted at any unreserved URI, with `GET
 
 - The server's identity (`name`, `version`, `description`, optional `title` / `icons` / `repository` / `websiteUrl`)
 - Its remote transport endpoints (URLs, headers, variable templates, supported protocol versions, server-level extension information)
+- Optional advisory listings of the server's `tools`, `resources`, and `prompts`
 - Optional registry-style extension metadata (`_meta`)
 
 Clients can automatically discover Server Cards through [AI Catalog](https://github.com/Agent-Card/ai-catalog) entries advertised on domains present in agentic sessions.
 
-Server Cards intentionally omit primitive listings (tools, resources, prompts) — those remain subject to runtime listing via the protocol's standard list operations. They also intentionally omit local installation metadata — see [Relationship to the MCP Registry](#relationship-to-the-mcp-registry).
+Server Cards MAY optionally declare their primitives (tools, resources, prompts). Any such listing is advisory, is not guaranteed to be exhaustive, and MUST NOT be treated as a client contract; the runtime list operations and `server/discover` remain the source of truth. Server Cards intentionally omit local installation metadata (see [Relationship to the MCP Registry](#relationship-to-the-mcp-registry)).
 
 ## Relationship to the MCP Registry
 
